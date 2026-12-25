@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theme conflict check: wp-voice-assistant</title>
+<link rel="stylesheet" href="../voice-assistant/assets/voice.css">
+<!--
+  Typical theme rules that target bare elements. The widget's panel uses
+  <section>, <header>, <form> and <footer>, so none of these may leak into it.
+  Open this file in a browser (no WordPress needed): the result box at the top
+  shows PASS or lists every leaked style. document.title is set to PASS/FAIL too,
+  so headless runs can read it.
+-->
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#f3f1ec;color:#222}
+  header{background:#fff;padding:22px 48px;border-bottom:1px solid #e5e2da;font-weight:700;position:sticky;top:0;box-shadow:0 2px 8px rgba(0,0,0,.1);text-align:center}
+  footer{background:#1d1d1d;color:#999;padding:40px 48px;margin-top:60px}
+  section{background:#fafafa;margin:40px auto;max-width:960px;padding:60px 0}
+  form{background:#fff;border:1px solid #ddd;padding:24px}
+  strong{color:#111}
+  #result{margin:24px 48px;padding:14px 18px;border-radius:8px;font:600 15px/1.4 system-ui,sans-serif;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header>Example Plumbing Co</header>
+<div id="result">Running…</div>
+<script>
+window.ATV = {session: '#', lead: '#', leadUpd: '#', avatar: '', worklets: '', label: 'Talk to our assistant',
+  owner: 'Sam', brand: 'Example Plumbing Co', nonce: '',
+  links: {book_call: ['Book a call', '#'], projects: ['See our work', '#'], contact: ['Send a brief', '#'], whatsapp: ['Chat on WhatsApp', '']}};
+</script>
+<script src="../voice-assistant/assets/voice.js"></script>
+<script>
+(function () {
+  function rgb(c) { var m = c.match(/[\d.]+/g) || [0, 0, 0, 0]; return {r: +m[0], g: +m[1], b: +m[2], a: m[3] == null ? 1 : +m[3]}; }
+  function lum(c) {
+    function ch(v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }
+    return .2126 * ch(c.r) + .7152 * ch(c.g) + .0722 * ch(c.b);
+  }
+  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+  // The panel body is dark navy; any element with a transparent background shows that.
+  var PANEL = {r: 16, g: 27, b: 48, a: 1};
+  function bgOf(el) {
+    for (; el && el.id !== 'atv-root'; el = el.parentElement) {
+      var c = rgb(getComputedStyle(el).backgroundColor);
+      if (c.a > .5 && !/gradient/.test(getComputedStyle(el).backgroundImage)) return c;
+      if (el.classList.contains('atv-panel')) return PANEL;
+    }
+    return PANEL;
+  }
+  function run() {
+    var launch = document.querySelector('#atv-root .atv-launch');
+    if (!launch) return done(['widget did not render']);
+    launch.click();
+    var errs = [];
+    var parts = {'header.atv-head': 'header', 'form.atv-type': 'form', 'footer.atv-ctrl': 'footer'};
+    Object.keys(parts).forEach(function (sel) {
+      var el = document.querySelector('#atv-root ' + sel);
+      if (!el) return errs.push(sel + ' missing');
+      el.hidden = false;
+      var s = getComputedStyle(el);
+      if (rgb(s.backgroundColor).a > 0) errs.push(sel + ': theme background leaked (' + s.backgroundColor + ')');
+      if (s.position === 'sticky' || s.position === 'fixed') errs.push(sel + ': theme position leaked (' + s.position + ')');
+      if (parseFloat(s.marginTop) > 0) errs.push(sel + ': theme margin leaked (' + s.marginTop + ')');
+      if (s.boxShadow !== 'none') errs.push(sel + ': theme box-shadow leaked');
+    });
+    var panel = document.querySelector('#atv-root .atv-panel');
+    var ps = getComputedStyle(panel);
+    if (parseFloat(ps.marginTop) > 0 || parseFloat(ps.paddingTop) > 0) errs.push('section.atv-panel: theme spacing leaked');
+    ['.atv-head strong', '.atv-head small', '.atv-x', '.atv-status'].forEach(function (sel) {
+      var el = document.querySelector('#atv-root ' + sel);
+      var ratio = contrast(rgb(getComputedStyle(el).color), bgOf(el));
+      if (ratio < 4.5) errs.push(sel + ': contrast ' + ratio.toFixed(2) + ':1 (needs 4.5:1)');
+    });
+    done(errs);
+  }
+  function done(errs) {
+    var r = document.getElementById('result');
+    r.textContent = errs.length ? 'FAIL\n' + errs.join('\n') : 'PASS: theme styles on header/footer/section/form do not leak into the panel, and header text is readable.';
+    r.style.background = errs.length ? '#fde8e8' : '#e3f7ea';
+    r.style.color = errs.length ? '#8a1c1c' : '#14532d';
+    document.title = errs.length ? 'FAIL' : 'PASS';
+  }
+  setTimeout(run, 300);
+})();
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Voice Assistant (Gemini Live)
  * Description:       A "talk to us" voice receptionist powered by Google Gemini Live (gemini-live-1). Visitors speak with an AI assistant that answers questions about your services and sends their enquiry to you.
- * Version:           1.3.2
+ * Version:           1.3.3
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Atunar Designs
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ATV_VERSION', '1.3.2' );
+define( 'ATV_VERSION', '1.3.3' );
 define( 'ATV_URL', plugin_dir_url( __FILE__ ) );
 define( 'ATV_OPT', 'atv_settings' );
 

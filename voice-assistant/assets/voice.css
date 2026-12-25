@@ -8,6 +8,8 @@
 #atv-root button{text-transform:none;letter-spacing:normal;min-height:0;line-height:1.2;text-decoration:none;font-family:Inter,system-ui,sans-serif}
 #atv-root button:hover,#atv-root button:focus{text-decoration:none}
 #atv-root img{max-width:none}
+/* themes often style bare header/footer/section/form (e.g. header{background:#fff}); keep that out of the widget */
+#atv-root header,#atv-root footer,#atv-root section,#atv-root form{background:none;border:0;margin:0;padding:0;box-shadow:none;position:static;float:none;width:auto;max-width:none;min-height:0;height:auto;color:inherit;font-weight:inherit;text-align:left}
 /* launcher (compact, matches the header avatar + Book a call button) */
 #atv-root{--atv-g1:#2d5bff;--atv-g2:#5b3fe8;--atv-grad:linear-gradient(135deg,#2d5bff 0%,#5b3fe8 100%)}
 #atv-root .atv-launch{display:inline-flex;align-items:center;gap:9px;height:46px;padding:0 14px 0 5px;border-radius:999px;border:1px solid rgba(255,255,255,.16);cursor:pointer;
@@ -39,7 +41,7 @@
   box-shadow:0 40px 80px -24px rgba(0,0,0,.75),0 0 0 1px rgba(91,140,255,.12);animation:atvIn .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes atvIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 #atv-root .atv-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 6px 20px}
-#atv-root .atv-head strong{display:block;font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:16px;font-weight:700;letter-spacing:.01em}
+#atv-root .atv-head strong{display:block;font-family:"Bricolage Grotesque",Inter,sans-serif;font-size:16px;font-weight:700;letter-spacing:.01em;color:var(--atv-tx)}
 #atv-root .atv-head small{display:block;margin-top:3px;font-size:12px;color:var(--atv-mut)}
 #atv-root .atv-x{width:40px;height:40px;border-radius:10px;border:0;background:rgba(255,255,255,.06);color:#cfd6e4;font-size:22px;line-height:1;cursor:pointer}
 #atv-root .atv-x:hover{background:rgba(255,255,255,.12);color:#fff}

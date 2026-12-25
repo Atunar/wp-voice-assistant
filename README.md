@@ -34,6 +34,16 @@ The link buttons point at `/book-a-call/`, `/projects/`, `/services/`, `/process
 
 WordPress 6.0+, PHP 7.4+, HTTPS (browsers only allow the microphone on secure pages), a Gemini API key with Live API access.
 
+## Testing against your theme
+
+Open `tests/theme-conflict.html` in a browser (straight from disk, no WordPress needed). It loads the widget under typical theme rules for `header`, `footer`, `section` and `form`, opens the panel and reports **PASS** or each leaked style / low-contrast element. To try your own theme, add its stylesheet with a `<link>` right after the test's `<style>` block. Headless:
+
+```
+chromium --headless --allow-file-access-from-files --virtual-time-budget=3000 --dump-dom tests/theme-conflict.html | grep -o '<title>[A-Z]*</title>'
+```
+
+See `CHANGELOG.md` for release notes.
+
 ## Privacy
 
 Audio goes straight from the visitor's browser to Google. The site stores only the enquiry the visitor agrees to give, plus a transcript attached to that enquiry. Mention the assistant in your privacy policy.
