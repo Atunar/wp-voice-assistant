@@ -2,6 +2,17 @@
 
 All notable changes to this plugin. Versions match the `Version:` header in `voice-assistant/voice-assistant.php`.
 
+## 1.4.0 (2026-12-28)
+
+### Added
+- **Link buttons are now settings.** The `show_link` buttons (book a call, projects, services, process, reviews, contact) used to point at hard-coded paths like `/book-a-call/`, so on any site without those exact pages the assistant handed visitors a 404, and changing them meant editing the plugin. *Settings → Link buttons* now has a button text and address for each: a page path, a full URL (e.g. a Calendly link), or blank to hide it. Bare slugs become site paths, bare domains get `https://`, and non-http(s) URLs are rejected.
+- The model only sees the buttons that exist: the `show_link` tool lists just those pages (it is left out entirely when there are none), and the system prompt gets one line naming them, so the assistant stops offering pages the site doesn't have.
+- `atv_links` filter to add, change or remove buttons from code.
+- `tests/links-test.php`: 19 checks that run on plain PHP with stubbed WordPress functions (`php tests/links-test.php`). All fail on 1.3.3.
+
+### Unchanged
+- Sites upgrading from 1.3.x keep the same six buttons and addresses until the settings are changed. The front-end script is unchanged.
+
 ## 1.3.3 (2026-12-25)
 
 ### Fixed

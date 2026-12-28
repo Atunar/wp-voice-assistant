@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Voice Assistant (Gemini Live)
  * Description:       A "talk to us" voice receptionist powered by Google Gemini Live (gemini-live-1). Visitors speak with an AI assistant that answers questions about your services and sends their enquiry to you.
- * Version:           1.3.3
+ * Version:           1.4.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Atunar Designs
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ATV_VERSION', '1.3.3' );
+define( 'ATV_VERSION', '1.4.0' );
 define( 'ATV_URL', plugin_dir_url( __FILE__ ) );
 define( 'ATV_OPT', 'atv_settings' );
 
@@ -51,6 +51,62 @@ FACTS ABOUT {brand} (only use these; replace this block with your own)
 TXT;
 }
 
+/**
+ * Pages the assistant can show as buttons (show_link tool): key => [ default label, default URL ].
+ * A URL starting with "/" is a path on this site; blank hides that button.
+ */
+function atv_link_pages() {
+	return array(
+		'book_call' => array( 'Book a call', '/book-a-call/' ),
+		'projects'  => array( 'See our work', '/projects/' ),
+		'services'  => array( 'See all services', '/services/' ),
+		'process'   => array( 'How a project runs', '/process/' ),
+		'reviews'   => array( 'Read client reviews', '/testimonials/' ),
+		'contact'   => array( 'Send a brief', '/contact/' ),
+	);
+}
+
+function atv_default_links() {
+	$out = array();
+	foreach ( atv_link_pages() as $k => $d ) {
+		$out[ $k ] = array( 'label' => $d[0], 'url' => $d[1] );
+	}
+	return $out;
+}
+
+/** Clean one link URL from the settings form: site path, http(s) URL, or '' (hidden). */
+function atv_clean_link_url( $u ) {
+	$u = trim( (string) $u );
+	if ( '' === $u ) {
+		return '';
+	}
+	if ( ! preg_match( '#^([a-z][a-z0-9+.\-]*:|//)#i', $u ) ) {
+		$first = explode( '/', ltrim( $u, '/' ) )[0];
+		// "calendly.com/you" is a domain; "book-a-call" or "/book-a-call/" is a page on this site.
+		$u = ( '/' !== $u[0] && false !== strpos( $first, '.' ) ) ? 'https://' . $u : '/' . ltrim( $u, '/' );
+	}
+	return (string) esc_url_raw( $u, array( 'http', 'https' ) );
+}
+
+/** The link buttons visitors can be shown: key => [ label, absolute URL ]. Blank URLs are left out. */
+function atv_links( $o ) {
+	$saved = isset( $o['links'] ) && is_array( $o['links'] ) ? $o['links'] : array();
+	$links = array();
+	foreach ( atv_default_links() as $k => $d ) {
+		$l     = isset( $saved[ $k ] ) && is_array( $saved[ $k ] ) ? wp_parse_args( $saved[ $k ], $d ) : $d;
+		$url   = (string) $l['url'];
+		$label = '' !== trim( (string) $l['label'] ) ? (string) $l['label'] : $d['label'];
+		if ( '' === $url ) {
+			continue;
+		}
+		$links[ $k ] = array( $label, ( '/' === $url[0] && '/' !== ( $url[1] ?? '' ) ) ? home_url( $url ) : $url );
+	}
+	if ( ! empty( $o['whatsapp_url'] ) ) {
+		$links['whatsapp'] = array( 'Chat on WhatsApp', $o['whatsapp_url'] );
+	}
+	return (array) apply_filters( 'atv_links', $links, $o );
+}
+
 function atv_defaults() {
 	return array(
 		'enabled'      => 0,
@@ -66,6 +122,7 @@ function atv_defaults() {
 		'notify_email' => get_option( 'admin_email' ),
 		'daily_cap'    => 60,
 		'max_minutes'  => 6,
+		'links'        => atv_default_links(),
 		'prompt'       => atv_default_prompt(),
 	);
 }
@@ -141,6 +198,18 @@ function atv_sanitize( $in ) {
 	$out['notify_email'] = sanitize_email( $in['notify_email'] ?? '' ) ?: get_option( 'admin_email' );
 	$out['daily_cap']    = max( 1, min( 2000, (int) ( $in['daily_cap'] ?? 60 ) ) );
 	$out['max_minutes']  = max( 1, min( 30, (int) ( $in['max_minutes'] ?? 6 ) ) );
+	$out['links']        = array();
+	foreach ( atv_default_links() as $k => $d ) {
+		$l = isset( $in['links'][ $k ] ) && is_array( $in['links'][ $k ] ) ? $in['links'][ $k ] : null;
+		if ( null === $l ) { // field not posted: keep what was saved
+			$out['links'][ $k ] = $old['links'][ $k ] ?? $d;
+			continue;
+		}
+		$out['links'][ $k ] = array(
+			'label' => sanitize_text_field( wp_unslash( $l['label'] ?? '' ) ) ?: $d['label'],
+			'url'   => atv_clean_link_url( wp_unslash( $l['url'] ?? '' ) ),
+		);
+	}
 	$prompt              = isset( $in['prompt'] ) ? sanitize_textarea_field( wp_unslash( $in['prompt'] ) ) : '';
 	$out['prompt']       = ( '' === trim( $prompt ) || ! empty( $in['reset_prompt'] ) ) ? atv_default_prompt() : $prompt;
 	return $out;
@@ -198,6 +267,24 @@ function atv_settings_page() {
 				<tr><th scope="row"><label for="atv-avatar_url">Avatar image URL</label></th><td>
 					<input id="atv-avatar_url" type="url" class="regular-text" name="<?php echo esc_attr( ATV_OPT ); ?>[avatar_url]" value="<?php echo esc_attr( $o['avatar_url'] ); ?>">
 					<p class="description">Optional round photo or logo on the launcher button.</p>
+				</td></tr>
+				<tr><th scope="row">Link buttons</th><td>
+					<p class="description" style="margin-bottom:8px">Buttons the assistant can show (e.g. "Book a call" when a visitor wants to talk). Use a page on this site (<code>/contact/</code>) or a full URL (a Calendly link). Leave the address blank to hide a button; the assistant is only told about the buttons that have one.</p>
+					<table role="presentation" style="border-spacing:0 6px">
+						<?php
+						$atv_links = (array) $o['links'];
+						foreach ( atv_default_links() as $atv_k => $atv_d ) :
+							$atv_l = wp_parse_args( (array) ( $atv_links[ $atv_k ] ?? array() ), $atv_d );
+							$atv_n = ATV_OPT . '[links][' . $atv_k . ']';
+							?>
+							<tr>
+								<td style="padding:0 8px 0 0"><code><?php echo esc_html( $atv_k ); ?></code></td>
+								<td style="padding:0 8px 0 0"><input type="text" aria-label="<?php echo esc_attr( $atv_k . ' button text' ); ?>" name="<?php echo esc_attr( $atv_n ); ?>[label]" value="<?php echo esc_attr( $atv_l['label'] ); ?>" style="width:190px"></td>
+								<td style="padding:0"><input type="text" class="regular-text" aria-label="<?php echo esc_attr( $atv_k . ' link address' ); ?>" name="<?php echo esc_attr( $atv_n ); ?>[url]" value="<?php echo esc_attr( $atv_l['url'] ); ?>" placeholder="Hidden"></td>
+							</tr>
+						<?php endforeach; ?>
+					</table>
+					<p class="description">The WhatsApp button uses the WhatsApp link above.</p>
 				</td></tr>
 				<tr><th scope="row"><label for="atv-mail">Send enquiries to</label></th><td>
 					<input id="atv-mail" type="email" class="regular-text" name="<?php echo esc_attr( ATV_OPT ); ?>[notify_email]" value="<?php echo esc_attr( $o['notify_email'] ); ?>">
@@ -282,10 +369,9 @@ function atv_visible() {
 	return ! $o['admins_only'] || current_user_can( 'manage_options' );
 }
 
-function atv_tools() {
-	return array(
-		array(
-			'functionDeclarations' => array(
+function atv_tools( $o = null ) {
+	$pages = array_keys( atv_links( null === $o ? atv_opts() : $o ) );
+	$decls = array(
 				array(
 					'name'        => 'save_enquiry',
 					'description' => 'Send the visitor\'s enquiry to the business owner. Call once, after you have their name, an email or WhatsApp number, and what they need.',
@@ -315,23 +401,37 @@ function atv_tools() {
 						),
 					),
 				),
-				array(
-					'name'        => 'show_link',
-					'description' => 'Show the visitor a clickable button for a page on the website.',
-					'parameters'  => array(
-						'type'       => 'OBJECT',
-						'properties' => array(
-							'page' => array(
-								'type' => 'STRING',
-								'enum' => array( 'book_call', 'projects', 'services', 'process', 'reviews', 'contact', 'whatsapp' ),
-							),
-						),
-						'required'   => array( 'page' ),
+	);
+	if ( $pages ) { // only offer pages that have a link; no links = no show_link tool
+		$decls[] = array(
+			'name'        => 'show_link',
+			'description' => 'Show the visitor a clickable button for a page on the website.',
+			'parameters'  => array(
+				'type'       => 'OBJECT',
+				'properties' => array(
+					'page' => array(
+						'type' => 'STRING',
+						'enum' => $pages,
 					),
 				),
+				'required'   => array( 'page' ),
 			),
-		),
-	);
+		);
+	}
+	return array( array( 'functionDeclarations' => $decls ) );
+}
+
+/** A note for the system prompt naming the link buttons that exist, so the model never offers a missing page. */
+function atv_links_note( $o ) {
+	$links = atv_links( $o );
+	if ( ! $links ) {
+		return "\n\nThere are no link buttons on this site: never call show_link; offer to take their details instead.";
+	}
+	$parts = array();
+	foreach ( $links as $k => $l ) {
+		$parts[] = $k . ' ("' . $l[0] . '")';
+	}
+	return "\n\nLINK BUTTONS you can show with show_link: " . implode( ', ', $parts ) . '. No other pages exist as buttons; if a page mentioned above is missing from this list, do not offer it.';
 }
 
 function atv_setup( $o ) {
@@ -343,8 +443,8 @@ function atv_setup( $o ) {
 				'voiceConfig' => array( 'prebuiltVoiceConfig' => array( 'voiceName' => $o['voice'] ) ),
 			),
 		),
-		'systemInstruction'        => array( 'parts' => array( array( 'text' => atv_prompt_text( $o ) ) ) ),
-		'tools'                    => atv_tools(),
+		'systemInstruction'        => array( 'parts' => array( array( 'text' => atv_prompt_text( $o ) . atv_links_note( $o ) ) ) ),
+		'tools'                    => atv_tools( $o ),
 		'inputAudioTranscription'  => new stdClass(),
 		'outputAudioTranscription' => new stdClass(),
 	);
@@ -620,15 +720,7 @@ add_action(
 				'owner'    => $o['owner_name'],
 				'brand'    => $o['brand_name'],
 				'nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
-				'links'    => array(
-					'book_call' => array( 'Book a call', home_url( '/book-a-call/' ) ),
-					'projects'  => array( 'See our work', home_url( '/projects/' ) ),
-					'services'  => array( 'See all services', home_url( '/services/' ) ),
-					'process'   => array( 'How a project runs', home_url( '/process/' ) ),
-					'reviews'   => array( 'Read client reviews', home_url( '/testimonials/' ) ),
-					'contact'   => array( 'Send a brief', home_url( '/contact/' ) ),
-					'whatsapp'  => array( 'Chat on WhatsApp', $o['whatsapp_url'] ),
-				),
+				'links'    => (object) atv_links( $o ),
 			)
 		);
 	}
