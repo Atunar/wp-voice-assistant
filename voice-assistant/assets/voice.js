@@ -53,7 +53,16 @@
   var q = function (s) { return root.querySelector(s); };
   var launch = q('.atv-launch'), panel = q('.atv-panel'), statusEl = q('.atv-status'), timerEl = q('.atv-timer');
   var intro = q('.atv-intro'), log = q('.atv-log'), ctrl = q('.atv-ctrl'), orb = q('.atv-orb');
-  var muteBtn = q('.atv-mute');
+  var muteBtn = q('.atv-mute'), kbBtn = q('.atv-kb');
+  /* Several buttons hide themselves when pressed (launcher, Start talking, Talk again, Send).
+     If focus was on one of them, or anywhere in the widget that just disappeared, move it to
+     `to` so keyboard and screen reader users stay in the panel. Focus on another visible
+     element of the page is left alone. */
+  function keepFocus(to) {
+    var a = document.activeElement;
+    var lost = !a || a === document.body || (root.contains(a) && (!a.isConnected || !a.getClientRects().length));
+    if (lost && to) { try { to.focus({ preventScroll: true }); } catch (e) {} }
+  }
   var typeForm = q('.atv-type'), typeIn = q('#atv-type-in'), typed = null;
   function showType(kind) {
     typeForm.hidden = false;
@@ -75,6 +84,7 @@
     log.scrollTop = log.scrollHeight;
     send({ realtimeInput: { text: '[The visitor TYPED their ' + (isEmail ? 'email address' : 'WhatsApp/phone number') + ': ' + v + ' . It is exact. Do not spell it back; thank them briefly and continue.]' } });
     typeIn.value = ''; typeForm.hidden = true;
+    keepFocus(kbBtn);
   });
   q('.atv-launch-t').textContent = C.label || 'Talk to my AI assistant';
   var av = q('.atv-av img');
@@ -104,6 +114,7 @@
     launch.setAttribute('aria-expanded', 'true');
     root.classList.add('atv-open');
     if (!live) { setStatus('Ready when you are', 'idle'); intro.hidden = false; }
+    keepFocus(live ? muteBtn : q('.atv-start'));
   }
   function closePanel() {
     stop('closed');
@@ -194,6 +205,7 @@
     muteBtn.textContent = 'Mute'; muteBtn.setAttribute('aria-pressed', 'false');
     log.innerHTML = ''; lines = []; curUser = curBot = null;
     intro.hidden = true; ctrl.hidden = false;
+    keepFocus(muteBtn);
     setStatus('Connecting\u2026', 'connecting');
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -385,6 +397,7 @@
     box.appendChild(again);
     log.appendChild(box);
     log.scrollTop = log.scrollHeight;
+    keepFocus(again);
   }
   function linkCardInto(box, page) {
     var L = (C.links || {})[page];

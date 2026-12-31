@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keyboard focus check: wp-voice-assistant</title>
+<link rel="stylesheet" href="../voice-assistant/assets/voice.css">
+<!--
+  Keyboard focus check. Several buttons hide themselves when pressed (the
+  launcher, "Start talking", "Talk again", the typed-contact form). If focus is
+  not moved, a keyboard or screen reader user is dropped back to the top of the
+  page with the panel still open. This page drives the widget with a fake
+  AudioContext (no microphone or Gemini key needed) and checks that focus always
+  lands on a visible control inside the panel, then back on the launcher when
+  the panel closes.
+  Open it from disk in a browser; the box at the top and document.title show
+  PASS or FAIL.
+-->
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#f3f1ec;color:#222}
+  #result{margin:24px 48px;padding:14px 18px;border-radius:8px;font:600 15px/1.4 system-ui,sans-serif;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<a href="#" id="top-link">Skip to content</a>
+<div id="result">Running…</div>
+<script>
+window.ATV = {session: '#', lead: '#', leadUpd: '#', avatar: '', worklets: '', label: 'Talk to our assistant',
+  owner: 'Sam', brand: 'Example Plumbing Co', nonce: '',
+  links: {book_call: ['Book a call', '#'], whatsapp: ['Chat on WhatsApp', '']}};
+
+// Fake audio: start() waits on resume(), which the test settles by hand.
+var pending = [];
+function FakeAC() {}
+FakeAC.prototype.resume = function () { return new Promise(function (res, rej) { pending.push({res: res, rej: rej}); }); };
+FakeAC.prototype.close = function () {};
+window.AudioContext = FakeAC;
+window.AudioWorkletNode = function () {};
+if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', {value: {getUserMedia: function () { return Promise.reject(new Error('no mic')); }}});
+</script>
+<script src="../voice-assistant/assets/voice.js"></script>
+<script>
+(function () {
+  var errs = [];
+  function $(s) { return document.querySelector('#atv-root ' + s); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function name(el) {
+    if (!el || el === document.body) return 'document.body';
+    return el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ').join('.') : '') +
+      (el.textContent.trim() ? ' "' + el.textContent.trim().slice(0, 20) + '"' : '');
+  }
+  function visible(el) { return !!el && el.isConnected && el.getClientRects().length > 0; }
+  // After a hidden/removed element loses focus, browsers report document.body.
+  function expectInPanel(step, want) {
+    var a = document.activeElement, panel = $('.atv-panel');
+    if (!a || a === document.body || !panel.contains(a) || !visible(a)) {
+      errs.push(step + ': focus lost (' + name(a) + '), expected a visible control in the panel');
+    } else if (want && !a.matches(want)) {
+      errs.push(step + ': focus on ' + name(a) + ', expected ' + want);
+    }
+  }
+  function blocked() { var e = new Error('denied'); e.name = 'NotAllowedError'; return e; }
+
+  async function run() {
+    var launch = $('.atv-launch');
+    if (!launch) return done(['widget did not render']);
+
+    // 1. Open from the keyboard: the launcher hides, so focus must move in.
+    launch.focus(); launch.click(); await wait(80);
+    expectInPanel('open panel', '.atv-start');
+
+    // 2. Start talking: the intro (and its button) hides while connecting.
+    $('.atv-start').click(); await wait(80);
+    expectInPanel('start talking');
+
+    // 3. Typed contact form: open it, submit, form hides.
+    $('.atv-kb').focus(); $('.atv-kb').click(); await wait(120);
+    expectInPanel('open contact box', '#atv-type-in');
+    $('#atv-type-in').value = 'jo@example.com';
+    $('.atv-type').requestSubmit(); await wait(80);
+    expectInPanel('submit contact box', '.atv-kb');
+
+    // 4. Microphone blocked: the controls hide and the end box appears.
+    pending.shift().rej(blocked()); await wait(120);
+    if (!/Microphone access was blocked/.test($('.atv-status').textContent)) errs.push('mic-blocked message not shown');
+    expectInPanel('session failed', '.atv-again');
+
+    // 5. Talk again: that button is removed while reconnecting.
+    $('.atv-again').click(); await wait(80);
+    expectInPanel('talk again');
+    pending.shift().rej(blocked()); await wait(120);
+    expectInPanel('session failed again', '.atv-again');
+
+    // 6. Escape closes the panel and returns focus to the launcher.
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); await wait(80);
+    if (document.activeElement !== launch) errs.push('escape: focus on ' + name(document.activeElement) + ', expected the launcher');
+
+    // 7. Re-open after a finished conversation: focus goes back in.
+    launch.click(); await wait(80);
+    expectInPanel('re-open panel', '.atv-start');
+
+    done(errs);
+  }
+  function done(errs) {
+    var r = document.getElementById('result');
+    r.textContent = errs.length ? 'FAIL\n' + errs.join('\n') : 'PASS: keyboard focus stays on a visible control in the panel through open, start, typed contact, failure, talk again, and returns to the launcher on Escape.';
+    r.style.background = errs.length ? '#fde8e8' : '#e3f7ea';
+    r.style.color = errs.length ? '#8a1c1c' : '#14532d';
+    document.title = errs.length ? 'FAIL: ' + errs.join(' | ') : 'PASS';
+  }
+  setTimeout(function () { run().catch(function (e) { done(['test error: ' + e.message]); }); }, 300);
+})();
+</script>
+</body>
+</html>

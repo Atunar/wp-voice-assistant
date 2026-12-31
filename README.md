@@ -67,6 +67,8 @@ Open `tests/theme-conflict.html` in a browser (straight from disk, no WordPress 
 chromium --headless --allow-file-access-from-files --virtual-time-budget=3000 --dump-dom tests/theme-conflict.html | grep -o '<title>[A-Z]*</title>'
 ```
 
+`tests/focus.html` works the same way and checks keyboard focus: it opens the panel, starts a (fake) conversation, uses the typed contact box, simulates a blocked microphone, presses *Talk again* and Escape, and fails if focus is ever left on a hidden button or the page body. Its title is `PASS`, or `FAIL:` followed by each problem.
+
 ## Testing the settings logic
 
 `tests/links-test.php` runs on plain PHP (no WordPress; the few WP functions involved are stubbed) and checks the link-button settings: upgrade defaults, URL cleaning, hidden buttons, the `show_link` tool list and the prompt note.

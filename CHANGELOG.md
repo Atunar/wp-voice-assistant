@@ -2,6 +2,14 @@
 
 All notable changes to this plugin. Versions match the `Version:` header in `voice-assistant/voice-assistant.php`.
 
+## 1.4.1 (2026-12-31)
+
+### Fixed
+- **Keyboard focus got lost in the panel.** Several buttons hide themselves when pressed: the launcher (hidden while the panel is open), *Start talking*, *Talk again* and the contact box's *Send*. Focus stayed on the now-invisible button, so a keyboard or screen reader user who opened the assistant was left on nothing, and the next Tab went back to the top of the page. Focus now moves to the next useful control: *Start talking* when the panel opens, *Mute* while connecting, the keyboard button after the contact box closes, and *Talk again* when a conversation ends or fails. It only moves when focus would otherwise be lost, so it never pulls focus away from something else on the page. Escape still returns focus to the launcher.
+
+### Added
+- `tests/focus.html`: drives the widget with a fake AudioContext (no microphone, key or WordPress needed) through open, start, typed contact, a blocked microphone, talk again and Escape, and checks focus at each step. 7 of its 10 checks fail on 1.4.0.
+
 ## 1.4.0 (2026-12-28)
 
 ### Added
